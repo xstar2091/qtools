@@ -1,87 +1,481 @@
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 
+// 由 WPF MainWindow.xaml 逐项翻译：无边框透明窗口 + 自定义标题栏 + 三列图片网格
 ApplicationWindow {
     id: window
-    width: 640
-    height: 480
-    minimumWidth: 200
-    minimumHeight: 250
+
+    // WPF: Title="tags" Height="530" Width="800" AllowsTransparency WindowStyle=None Background=Transparent
+    width: 800
+    height: 530
     visible: true
-    title: qsTr("Hello World")
+    title: qsTr("tags")
+    color: "transparent"
+    flags: Qt.Window | Qt.FramelessWindowHint
 
-    property bool lightMode: Application.styleHints.colorScheme === Qt.Light
-    property color reallyDark: "#1f1f1f"
-    property color dark: "#262626"
-    property color reallyLight: "#e7e7e7"
-    property color light: "#e0e0e0"
+    // ---------------- 内联组件：标题栏图标按钮 ----------------
+    // 对应 WPF 中每个 Button 的 ControlTemplate：透明背景 + 图标 + 悬停变色
+    component ToolButton: Rectangle {
+        id: toolButton
 
-    GridLayout {
-        id: grid
-        columns: width < 400 ? 1 : 2
-        rowSpacing: 0
-        columnSpacing: 0
+        property color hoverColor: "#808080"
+        signal clicked()
+
+        implicitWidth: implicitHeight
+        color: mouseArea.containsMouse ? hoverColor : "transparent"
+
+        // 图标容器：用法里的子项坐标以按钮左上角为原点，等价于 WPF 模板里的 Grid
+        default property alias content: iconLayer.data
+
+        MouseArea {
+            id: mouseArea
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton
+            onClicked: toolButton.clicked()
+        }
+
+        Item {
+            id: iconLayer
+            anchors.fill: parent
+        }
+    }
+
+    // ---------------- 内联组件：汉堡菜单项 ----------------
+    // 对应 WPF Popup 里的 Button，IsEnabled=False 时置灰且不可点
+    component PopupMenuEntry: Rectangle {
+        id: entry
+
+        property string label
+        signal clicked()
+
+        implicitWidth: 90
+        implicitHeight: 24
+        radius: 2
+        color: (entry.enabled && mouseArea.containsMouse) ? "#e5e5e5" : "transparent"
+
+        Text {
+            anchors.centerIn: parent
+            text: entry.label
+            font.pixelSize: 12
+            color: entry.enabled ? "black" : "#a0a0a0"
+        }
+
+        MouseArea {
+            id: mouseArea
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: entry.enabled
+            onClicked: entry.clicked()
+        }
+    }
+
+    // WPF: StackPanel Margin=10 Background=White + DropShadowEffect
+    // TODO: DropShadowEffect 未翻译，如需阴影可在此 Rectangle 上启用 layer + MultiEffect
+    Rectangle {
+        id: rootFrame
         anchors.fill: parent
+        anchors.margins: 10
+        color: "white"
 
+        // ---------------- 标题栏 ----------------
         Rectangle {
-            id: rectangle1
-            color: window.lightMode ? window.reallyLight : window.reallyDark
-            Layout.fillHeight: true
-            Layout.fillWidth: true
+            id: gridTitleBar
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 30
+            color: "#edf5f9"
 
-            ColumnLayout {
+            // 对应 WPF gridTitleBar_MouseLeftButtonDown：按住标题栏拖动窗口
+            MouseArea {
+                id: titleBarDrag
                 anchors.fill: parent
-                Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
+                acceptedButtons: Qt.LeftButton
 
+                property real pressScreenX: 0
+                property real pressScreenY: 0
+                property real windowX: 0
+                property real windowY: 0
+
+                onPressed: (mouse) => {
+                    pressScreenX = mouse.screenX
+                    pressScreenY = mouse.screenY
+                    windowX = window.x
+                    windowY = window.y
+                }
+                onPositionChanged: (mouse) => {
+                    window.x = windowX + (mouse.screenX - pressScreenX)
+                    window.y = windowY + (mouse.screenY - pressScreenY)
+                }
+                // TODO: 双击标题栏切换最大化（WPF 中由 gridTitleBar_MouseLeftButtonDown 内部处理）
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                spacing: 0
+
+                // 左侧：汉堡菜单 / 过滤 / 搜索
+                Row {
+                    Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
+                    spacing: 0
+
+                    // 汉堡菜单（width 绑定自身 ActualHeight）
+                    ToolButton {
+                        id: mainMenu
+                        width: gridTitleBar.height
+                        height: gridTitleBar.height
+
+                        // WPF 中 IsOpen 绑定 IsClicked，点击外部关闭由 StaysOpen=False 实现
+                        onClicked: mainMenuPopup.open()
+
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 3
+                            Repeater {
+                                model: 3
+                                Rectangle {
+                                    width: 16
+                                    height: 2
+                                    color: "black"
+                                }
+                            }
+                        }
+                    }
+
+                    // 过滤按钮：空心圆
+                    ToolButton {
+                        id: btnFilter
+                        width: gridTitleBar.height
+                        height: gridTitleBar.height
+                        enabled: false
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 15
+                            height: 15
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 2
+                            border.color: "black"
+                        }
+
+                        onClicked: {
+                            // TODO: 对应 WPF btnFilter_Click
+                        }
+                    }
+
+                    // 搜索按钮：空心圆 + 斜手柄
+                    ToolButton {
+                        id: btnSearch
+                        width: gridTitleBar.height
+                        height: gridTitleBar.height
+                        enabled: false
+
+                        Item {
+                            anchors.centerIn: parent
+                            width: 30
+                            height: 30
+
+                            Rectangle {
+                                x: 7
+                                y: 7
+                                width: 15
+                                height: 15
+                                radius: width / 2
+                                color: "transparent"
+                                border.width: 2
+                                border.color: "black"
+                            }
+
+                            Rectangle {
+                                x: 21
+                                y: 19
+                                width: 8
+                                height: 2
+                                color: "black"
+                                transform: Rotation {
+                                    origin.x: 0
+                                    origin.y: 1
+                                    angle: 33
+                                }
+                            }
+                        }
+
+                        onClicked: {
+                            // TODO: 对应 WPF btnSearch_Click
+                        }
+                    }
+                }
+
+                // 标题
                 Label {
-                    id: text1
-                    color: window.lightMode ? window.dark : window.light
-                    font.pixelSize: 120
-                    fontSizeMode: Text.Fit
-                    text: qsTr("Hello World")
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.margins: 16
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
+                    text: qsTr("tags - 2.0.0 build6")
+                }
+
+                // 右侧：最小化 / 最大化 / 关闭
+                Row {
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    spacing: 5
+
+                    // 最小化：一条横线
+                    ToolButton {
+                        id: btnMinBox
+                        width: gridTitleBar.height
+                        height: gridTitleBar.height
+                        hoverColor: "#e3ecef"
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 10
+                            height: 1
+                            color: "black"
+                        }
+
+                        onClicked: window.showMinimized()   // WPF btnMinBox_Click
+                    }
+
+                    // 最大化：空心方框
+                    ToolButton {
+                        id: btnMaxBox
+                        width: gridTitleBar.height
+                        height: gridTitleBar.height
+                        hoverColor: "#e3ecef"
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 10
+                            height: 10
+                            color: "transparent"
+                            border.width: 1
+                            border.color: "black"
+                        }
+
+                        // WPF btnMaxBox_Click：在最大化与还原之间切换
+                        onClicked: window.visibility === Window.Maximized
+                                   ? window.showNormal()
+                                   : window.showMaximized()
+                    }
+
+                    // 关闭：两条交叉斜线
+                    ToolButton {
+                        id: btnCloseBox
+                        width: gridTitleBar.height
+                        height: gridTitleBar.height
+                        hoverColor: "#c42b1c"
+
+                        Item {
+                            anchors.centerIn: parent
+                            width: 10
+                            height: 10
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 13
+                                height: 1
+                                color: "black"
+                                rotation: 45
+                            }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 13
+                                height: 1
+                                color: "black"
+                                rotation: -45
+                            }
+                        }
+
+                        onClicked: window.close()   // WPF btnCloseBox_Click
+                    }
+                }
+            }
+
+            // 汉堡菜单弹出层（WPF: Width=100 Placement=Bottom PlacementTarget=mainMenu StaysOpen=False）
+            Popup {
+                id: mainMenuPopup
+                width: 100
+                padding: 5
+                closePolicy: Popup.CloseOnPressOutside
+                x: mainMenu.mapToItem(gridTitleBar, 0, 0).x
+                y: gridTitleBar.height
+
+                background: Rectangle {
+                    color: "white"
+                    border.width: 1
+                    border.color: "black"
+                    radius: 2
+                }
+
+                contentItem: Column {
+                    spacing: 4
+
+                    PopupMenuEntry {
+                        label: qsTr("创建")
+                        width: parent.width
+                        onClicked: {
+                            // TODO: 对应 WPF menuCreateNewDatabase_Click
+                        }
+                    }
+
+                    PopupMenuEntry {
+                        label: qsTr("打开")
+                        width: parent.width
+                        onClicked: {
+                            // TODO: 对应 WPF menuOpenDatabase_Click
+                        }
+                    }
+
+                    PopupMenuEntry {
+                        label: qsTr("标签")
+                        width: parent.width
+                        enabled: false
+                        onClicked: {
+                            // TODO: 对应 WPF menuManageTags_Click
+                        }
+                    }
+
+                    PopupMenuEntry {
+                        label: qsTr("文件")
+                        width: parent.width
+                        enabled: false
+                        onClicked: {
+                            // TODO: 对应 WPF menuManageFiles_Click
+                        }
+                    }
+
+                    PopupMenuEntry {
+                        label: qsTr("修改")
+                        width: parent.width
+                        enabled: false
+                        onClicked: {
+                            // TODO: 对应 WPF menuUpdateFiles_Click
+                        }
+                    }
+
+                    PopupMenuEntry {
+                        label: qsTr("选择")
+                        width: parent.width
+                        enabled: false
+                        onClicked: {
+                            // TODO: 对应 WPF menuSelectFiles_Click
+                        }
+                    }
+
+                    PopupMenuEntry {
+                        label: qsTr("更多")
+                        width: parent.width
+                        enabled: false
+                        onClicked: {
+                            // TODO: 对应 WPF menuFileImageShow_Click
+                        }
+                    }
                 }
             }
         }
 
+        // ---------------- 客户区 ----------------
+        // WPF: ListBox + UniformGrid Columns="3" → QML: GridView 三列等宽
         Rectangle {
-            id: rectangle2
-            color: window.lightMode ? window.light : window.dark
-            Layout.fillHeight: true
-            Layout.fillWidth: true
+            id: contentArea
+            anchors.top: gridTitleBar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            color: "white"
 
-            ColumnLayout {
+            GridView {
+                id: lbMainPanel
                 anchors.fill: parent
-                Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
+                clip: true
+                focus: true
 
-                Button {
-                    id: button1
-                    text: window.lightMode ? qsTr("\u263D  Dark mode")
-                                           : qsTr("\u263C  Light mode")
-                    Layout.bottomMargin: 16
-                    Layout.alignment: Qt.AlignHCenter | Qt.AlignBottom
+                // UniformGrid Columns="3" 的等价写法：等分成三列
+                cellWidth: Math.floor(width / 3)
+                cellHeight: Math.floor(cellWidth * 9 / 16) + 27   // 16:9 缩略图 + 相册名 + 文件名
 
-                    contentItem: Text {
-                        text: button1.text
-                        color: window.lightMode ? window.light : window.dark
-                        font: button1.font
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                // TODO: 数据绑定 —— WPF 为 ItemsSource="{Binding ImageFullPath}"
+                //       接入 model 后改成：model: imageModel（或对应上下文属性）
+                //       可用字段：imageFullPath / album / fileName（名称待 model 确定）
+                model: 0
+
+                // 选中高亮（对应 WPF ListBox 的选中态）
+                highlight: Rectangle {
+                    color: "#e3ecef"
+                    border.width: 1
+                    border.color: "#0a84ff"
+                }
+                highlightMoveDuration: 0
+
+                // TODO: 对应 WPF lbMainPanel_SelectionChanged
+                onCurrentIndexChanged: {
+                }
+
+                // TODO: 对应 WPF lbMainPanel_KeyUp
+                Keys.onReleased: (event) => {
+                    event.accepted = false
+                }
+
+                // WPF ItemTemplate：竖向 StackPanel —— 缩略图 + 相册名 + 文件名
+                delegate: Item {
+                    id: cell
+                    required property int index
+
+                    width: lbMainPanel.cellWidth
+                    height: lbMainPanel.cellHeight
+
+                    Column {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: 0
+
+                        Image {
+                            id: thumbnail
+                            width: parent.width
+                            height: width * 9 / 16
+                            // TODO: 绑定图片完整路径（WPF: local:ImageDecoder.Source="{Binding}"）
+                            source: ""
+                            asynchronous: true
+                            cache: true
+                            fillMode: Image.PreserveAspectFit
+                        }
+
+                        Text {
+                            width: parent.width
+                            height: 12
+                            // TODO: 绑定相册名（WPF: Text="{Binding Path=Album}"）
+                            text: ""
+                            font.pixelSize: 8
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            width: parent.width
+                            height: 15
+                            // TODO: 绑定文件名（WPF: Text="{Binding Path=FileName}"）
+                            text: ""
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                        }
                     }
 
-                    background: Rectangle {
-                        implicitWidth: 120
-                        implicitHeight: 36
-                        radius: 8
-                        color: window.lightMode ? window.dark : window.light
-                    }
+                    MouseArea {
+                        anchors.fill: parent
 
-                    onClicked: window.lightMode = !window.lightMode
+                        onClicked: lbMainPanel.currentIndex = cell.index
+
+                        // TODO: 对应 WPF lbMainPanel_PreviewMouseDoubleClick
+                        onDoubleClicked: (mouse) => {
+                        }
+                        // TODO: 对应 WPF lbMainPanel_PreviewMouseLeftButtonUp
+                        onReleased: (mouse) => {
+                        }
+                    }
                 }
             }
         }
