@@ -2,9 +2,12 @@ cmake_minimum_required(VERSION 3.16)
 
 project(tags VERSION 0.1 LANGUAGES CXX)
 
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick)
+# 所有 Qt 组件在顶层一次找齐：子目录里再次 find_package 会让 Qt 的依赖遍历在
+# finalize 阶段报 “The Sql target is mentioned as a dependency ... but not declared”
+find_package(Qt6 REQUIRED COMPONENTS Core Sql Quick)
 
 qt_standard_project_setup(REQUIRES 6.10)
 
@@ -13,33 +16,9 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/importedcontent/CMakeLists.txt")
     add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/importedcontent)
 endif()
 
-qt_add_executable(apptags
-    main.cpp
-)
-
-qt_add_qml_module(apptags
-    URI tags
-    QML_FILES
-    Main.qml
-)
-
-# Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
-# If you are developing for iOS or macOS you should consider setting an
-# explicit, fixed bundle identifier manually though.
-set_target_properties(apptags PROPERTIES
-    #    MACOSX_BUNDLE_GUI_IDENTIFIER com.example.apptags
-    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-    MACOSX_BUNDLE TRUE
-    WIN32_EXECUTABLE TRUE
-)
-
-target_link_libraries(apptags
-    PRIVATE Qt6::Quick
-)
-
-install(TARGETS apptags
-    BUNDLE DESTINATION .
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
+# 分层工程，自底向上：domain <- ports <- adapters_sqlite / viewmodel <- apptags
+add_subdirectory(domain)
+add_subdirectory(ports)
+add_subdirectory(adapters_sqlite)
+add_subdirectory(viewmodel)
+add_subdirectory(apptags)
