@@ -2,8 +2,7 @@
 
 #include <QAbstractListModel>
 #include <QHash>
-
-#include <vector>
+#include <QList>
 
 #include "tags/domain/tag.h"
 #include "tags/ports/itagrepository.h"
@@ -20,7 +19,7 @@ public:
     enum Role {
         IdRole = Qt::UserRole + 1,
         NameRole,
-        ColorRole,
+        PositionRole,
     };
     Q_ENUM(Role)
 
@@ -40,7 +39,7 @@ signals:
 
 private:
     tags::ports::ITagRepository &m_repository;
-    std::vector<tags::domain::Tag> m_tags;
+    QList<tags::domain::Tag> m_tags;
 };
 
 } // namespace tags::viewmodel

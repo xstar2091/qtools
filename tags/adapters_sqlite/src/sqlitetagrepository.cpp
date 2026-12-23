@@ -28,20 +28,20 @@ bool SqliteTagRepository::isOpen() const
     return m_db.isOpen();
 }
 
-std::vector<tags::domain::Tag> SqliteTagRepository::tags()
+QList<tags::domain::Tag> SqliteTagRepository::tags()
 {
-    std::vector<tags::domain::Tag> result;
+    QList<tags::domain::Tag> result;
 
     QSqlQuery query(m_db);
-    if (!query.exec(QStringLiteral("SELECT id, name, color FROM tags ORDER BY name")))
+    if (!query.exec(QStringLiteral("SELECT id, name, position FROM tag ORDER BY position, name")))
         return result;
 
     while (query.next()) {
         tags::domain::Tag tag;
         tag.id = query.value(0).toLongLong();
-        tag.name = query.value(1).toString().toStdString();
-        tag.color = query.value(2).toString().toStdString();
-        result.push_back(std::move(tag));
+        tag.name = query.value(1).toString();
+        tag.position = query.value(2).toInt();
+        result.append(tag);
     }
     return result;
 }
@@ -49,9 +49,9 @@ std::vector<tags::domain::Tag> SqliteTagRepository::tags()
 bool SqliteTagRepository::add(tags::domain::Tag &tag)
 {
     QSqlQuery query(m_db);
-    query.prepare(QStringLiteral("INSERT INTO tags(name, color) VALUES(?, ?)"));
-    query.addBindValue(QString::fromStdString(tag.name));
-    query.addBindValue(QString::fromStdString(tag.color));
+    query.prepare(QStringLiteral("INSERT INTO tag(name, position) VALUES(?, ?)"));
+    query.addBindValue(tag.name);
+    query.addBindValue(tag.position);
 
     if (!query.exec())
         return false;
@@ -63,18 +63,18 @@ bool SqliteTagRepository::add(tags::domain::Tag &tag)
 bool SqliteTagRepository::update(const tags::domain::Tag &tag)
 {
     QSqlQuery query(m_db);
-    query.prepare(QStringLiteral("UPDATE tags SET name = ?, color = ? WHERE id = ?"));
-    query.addBindValue(QString::fromStdString(tag.name));
-    query.addBindValue(QString::fromStdString(tag.color));
+    query.prepare(QStringLiteral("UPDATE tag SET name = ?, position = ? WHERE id = ?"));
+    query.addBindValue(tag.name);
+    query.addBindValue(tag.position);
     query.addBindValue(QVariant::fromValue<qint64>(tag.id));
 
     return query.exec();
 }
 
-bool SqliteTagRepository::remove(std::int64_t id)
+bool SqliteTagRepository::remove(qint64 id)
 {
     QSqlQuery query(m_db);
-    query.prepare(QStringLiteral("DELETE FROM tags WHERE id = ?"));
+    query.prepare(QStringLiteral("DELETE FROM tag WHERE id = ?"));
     query.addBindValue(QVariant::fromValue<qint64>(id));
 
     return query.exec();
@@ -84,10 +84,10 @@ bool SqliteTagRepository::createSchema()
 {
     QSqlQuery query(m_db);
     return query.exec(QStringLiteral(
-        "CREATE TABLE IF NOT EXISTS tags ("
+        "CREATE TABLE IF NOT EXISTS tag ("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        " name TEXT NOT NULL UNIQUE,"
-        " color TEXT NOT NULL DEFAULT '#808080')"));
+        " name TEXT NOT NULL,"
+        " position INTEGER NOT NULL DEFAULT 0)"));
 }
 
 } // namespace tags::sqlite

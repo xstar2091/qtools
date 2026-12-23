@@ -1,4 +1,5 @@
 #include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -17,7 +18,12 @@ int main(int argc, char *argv[])
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dataDir);
 
-    tags::sqlite::SqliteTagRepository repository(dataDir + QStringLiteral("/tags.db"));
+    // 首次启动用内嵌的模板库初始化，之后只读写用户目录下的副本
+    const QString databasePath = dataDir + QStringLiteral("/tags.db");
+    if (!QFile::exists(databasePath))
+        QFile::copy(QStringLiteral(":/template.db.tags"), databasePath);
+
+    tags::sqlite::SqliteTagRepository repository(databasePath);
     tags::viewmodel::TagListModel tagModel(repository);
     tagModel.reload();
 

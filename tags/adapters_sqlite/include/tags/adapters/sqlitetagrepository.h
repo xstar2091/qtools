@@ -13,10 +13,10 @@ public:
     explicit SqliteTagRepository(const QString &databasePath);
     ~SqliteTagRepository() override;
 
-    std::vector<tags::domain::Tag> tags() override;
+    QList<tags::domain::Tag> tags() override;
     bool add(tags::domain::Tag &tag) override;
     bool update(const tags::domain::Tag &tag) override;
-    bool remove(std::int64_t id) override;
+    bool remove(qint64 id) override;
 
     bool isOpen() const;
 

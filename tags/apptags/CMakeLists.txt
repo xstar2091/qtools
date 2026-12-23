@@ -10,6 +10,13 @@ qt_add_qml_module(apptags
     Main.qml
 )
 
+# 模板库内嵌进可执行文件，首次启动时复制到用户目录作为初始数据
+qt_add_resources(apptags "templatedb"
+    PREFIX "/"
+    BASE ${CMAKE_SOURCE_DIR}
+    FILES ${CMAKE_SOURCE_DIR}/template.db.tags
+)
+
 set_target_properties(apptags PROPERTIES
     OUTPUT_NAME tags
     # QML 模块会占用 ${CMAKE_CURRENT_BINARY_DIR}/tags 目录，可执行文件改放 bin/ 避免同名冲突

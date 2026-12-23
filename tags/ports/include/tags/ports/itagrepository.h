@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
-#include <vector>
+#include <QList>
+#include <QtGlobal>
 
 #include "tags/domain/tag.h"
 
@@ -13,10 +13,10 @@ class ITagRepository
 public:
     virtual ~ITagRepository();
 
-    virtual std::vector<tags::domain::Tag> tags() = 0;
+    virtual QList<tags::domain::Tag> tags() = 0;
     virtual bool add(tags::domain::Tag &tag) = 0;
     virtual bool update(const tags::domain::Tag &tag) = 0;
-    virtual bool remove(std::int64_t id) = 0;
+    virtual bool remove(qint64 id) = 0;
 };
 
 } // namespace tags::ports

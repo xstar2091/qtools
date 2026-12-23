@@ -1,7 +1,5 @@
 #include "tags/viewmodel/taglistmodel.h"
 
-#include <QString>
-
 namespace tags::viewmodel {
 
 TagListModel::TagListModel(tags::ports::ITagRepository &repository, QObject *parent)
@@ -22,15 +20,15 @@ QVariant TagListModel::data(const QModelIndex &index, int role) const
     if (!index.isValid() || index.row() >= static_cast<int>(m_tags.size()))
         return {};
 
-    const tags::domain::Tag &tag = m_tags.at(static_cast<std::size_t>(index.row()));
+    const tags::domain::Tag &tag = m_tags.at(index.row());
     switch (role) {
     case IdRole:
         return QVariant::fromValue<qint64>(tag.id);
     case NameRole:
     case Qt::DisplayRole:
-        return QString::fromStdString(tag.name);
-    case ColorRole:
-        return QString::fromStdString(tag.color);
+        return tag.name;
+    case PositionRole:
+        return tag.position;
     default:
         return {};
     }
@@ -41,7 +39,7 @@ QHash<int, QByteArray> TagListModel::roleNames() const
     return {
         { IdRole, QByteArrayLiteral("tagId") },
         { NameRole, QByteArrayLiteral("name") },
-        { ColorRole, QByteArrayLiteral("color") },
+        { PositionRole, QByteArrayLiteral("position") },
     };
 }
 
