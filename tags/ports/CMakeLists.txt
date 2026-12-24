@@ -1,6 +1,8 @@
 # ports：数据来源的抽象接口，依赖 QtCore，由 adapters 层实现
 add_library(ports STATIC
+    include/tags/ports/ialbumrepository.h
     include/tags/ports/itagrepository.h
+    src/ialbumrepository.cpp
     src/itagrepository.cpp
 )
 

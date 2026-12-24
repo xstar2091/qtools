@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # 所有 Qt 组件在顶层一次找齐：子目录里再次 find_package 会让 Qt 的依赖遍历在
 # finalize 阶段报 “The Sql target is mentioned as a dependency ... but not declared”
-find_package(Qt6 REQUIRED COMPONENTS Core Sql Quick)
+find_package(Qt6 REQUIRED COMPONENTS Core Concurrent Sql Quick)
 
 qt_standard_project_setup(REQUIRES 6.10)
 

@@ -1,6 +1,10 @@
 # apptags：组装处，生成可执行文件 tags
 qt_add_executable(apptags
     main.cpp
+    databasecontroller.h
+    databasecontroller.cpp
+    filehelper.h
+    filehelper.cpp
 )
 
 qt_add_qml_module(apptags

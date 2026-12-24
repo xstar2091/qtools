@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 // 由 WPF MainWindow.xaml 逐项翻译：无边框透明窗口 + 自定义标题栏 + 三列图片网格
@@ -69,6 +70,60 @@ ApplicationWindow {
             enabled: entry.enabled
             onClicked: entry.clicked()
         }
+    }
+
+    // ---------------- 新建数据文件对话框 ----------------
+    // 对应 WPF menuCreateNewDatabase_Click：只允许选择 .tags 文件，默认名 db.tags
+    FileDialog {
+        id: createDatabaseDialog
+        title: qsTr("新建数据文件")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "tags"
+        nameFilters: [qsTr("数据文件 (*.tags)")]
+        // 覆盖提示改由下面的自定义弹窗负责，关闭原生确认
+        options: FileDialog.DontConfirmOverwrite
+        currentFile: defaultCreateFile
+
+        onAccepted: {
+            if (fileHelper.fileExists(selectedFile)) {
+                databaseExistsDialog.open()
+                return
+            }
+            //todo: 新建即可
+        }
+    }
+
+    // 选中的文件已存在时的提示
+    MessageDialog {
+        id: databaseExistsDialog
+        title: qsTr("新建失败")
+        text: qsTr("数据文件已经存在，不能重复创建")
+    }
+
+    // ---------------- 打开数据文件对话框 ----------------
+    // 对应 WPF menuOpenDatabase_Click：只允许选择 .tags 文件，默认名 db.tags
+    FileDialog {
+        id: openDatabaseDialog
+        title: qsTr("打开数据文件")
+        fileMode: FileDialog.OpenFile
+        defaultSuffix: "tags"
+        nameFilters: [qsTr("数据文件 (*.tags)")]
+        currentFile: defaultCreateFile
+
+        onAccepted: {
+            if (fileHelper.fileExists(selectedFile)) {
+                databaseController.openDatabase(selectedFile)
+                return
+            }
+            databaseMissingDialog.open()
+        }
+    }
+
+    // 选中的文件不存在时的提示
+    MessageDialog {
+        id: databaseMissingDialog
+        title: qsTr("打开失败")
+        text: qsTr("数据文件不存在，无法打开")
     }
 
     // WPF: StackPanel Margin=10 Background=White + DropShadowEffect
@@ -318,7 +373,8 @@ ApplicationWindow {
                         label: qsTr("创建")
                         width: parent.width
                         onClicked: {
-                            // TODO: 对应 WPF menuCreateNewDatabase_Click
+                            mainMenuPopup.close()
+                            createDatabaseDialog.open()
                         }
                     }
 
@@ -326,7 +382,8 @@ ApplicationWindow {
                         label: qsTr("打开")
                         width: parent.width
                         onClicked: {
-                            // TODO: 对应 WPF menuOpenDatabase_Click
+                            mainMenuPopup.close()
+                            openDatabaseDialog.open()
                         }
                     }
 
@@ -396,12 +453,10 @@ ApplicationWindow {
 
                 // UniformGrid Columns="3" 的等价写法：等分成三列
                 cellWidth: Math.floor(width / 3)
-                cellHeight: Math.floor(cellWidth * 9 / 16) + 27   // 16:9 缩略图 + 相册名 + 文件名
+                cellHeight: Math.floor(cellWidth * 9 / 16) + 18   // 16:9 封面 + 名称
 
-                // TODO: 数据绑定 —— WPF 为 ItemsSource="{Binding ImageFullPath}"
-                //       接入 model 后改成：model: imageModel（或对应上下文属性）
-                //       可用字段：imageFullPath / album / fileName（名称待 model 确定）
-                model: 0
+                // 数据来自 AlbumListModel，coverUrl 已按 .tags 文件所在目录解析成本地路径
+                model: albumModel
 
                 // 选中高亮（对应 WPF ListBox 的选中态）
                 highlight: Rectangle {
@@ -420,10 +475,13 @@ ApplicationWindow {
                     event.accepted = false
                 }
 
-                // WPF ItemTemplate：竖向 StackPanel —— 缩略图 + 相册名 + 文件名
+                // WPF ItemTemplate：竖向 StackPanel —— 封面 + 名称
                 delegate: Item {
                     id: cell
                     required property int index
+                    required property string name
+                    required property string serial
+                    required property url coverUrl
 
                     width: lbMainPanel.cellWidth
                     height: lbMainPanel.cellHeight
@@ -438,8 +496,7 @@ ApplicationWindow {
                             id: thumbnail
                             width: parent.width
                             height: width * 9 / 16
-                            // TODO: 绑定图片完整路径（WPF: local:ImageDecoder.Source="{Binding}"）
-                            source: ""
+                            source: cell.coverUrl
                             asynchronous: true
                             cache: true
                             fillMode: Image.PreserveAspectFit
@@ -447,18 +504,9 @@ ApplicationWindow {
 
                         Text {
                             width: parent.width
-                            height: 12
-                            // TODO: 绑定相册名（WPF: Text="{Binding Path=Album}"）
-                            text: ""
-                            font.pixelSize: 8
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            width: parent.width
-                            height: 15
-                            // TODO: 绑定文件名（WPF: Text="{Binding Path=FileName}"）
-                            text: ""
+                            height: 18
+                            // 名称 + 一个空格 + serial
+                            text: cell.name + " " + cell.serial
                             font.pixelSize: 12
                             elide: Text.ElideRight
                         }

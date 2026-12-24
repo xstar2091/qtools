@@ -1,6 +1,8 @@
 # adapters_sqlite：用 SQLite 实现 ports 中的接口，只被 apptags（组装处）依赖
 add_library(adapters_sqlite STATIC
+    include/tags/adapters/sqlitealbumrepository.h
     include/tags/adapters/sqlitetagrepository.h
+    src/sqlitealbumrepository.cpp
     src/sqlitetagrepository.cpp
 )
 
